@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kalkulator Struktur Bangunan Otomatis</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#1F3A52">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <style>
+    :root {
+      --primary: #1F3A52;
+      --primary-light: #2C5273;
+      --accent: #0284c7;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --input-bg: #fffdf2;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    header { background: var(--primary); color: #fff; padding: 14px 18px; position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+    header h1 { font-size: 1.15rem; font-weight: 700; }
+    header p { font-size: 0.78rem; color: #cbd5e1; margin-top: 2px; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 12px; }
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .stat-card { background: var(--card); border-radius: 10px; padding: 12px; border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    .stat-card .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; }
+    .stat-card .value { font-size: 1.15rem; font-weight: 700; color: var(--primary); margin-top: 4px; }
+    .stat-card.highlight { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .stat-card.highlight .label { color: #cbd5e1; }
+    .stat-card.highlight .value { color: #38bdf8; }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; }
+    .tab-btn { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .card { background: var(--card); border-radius: 10px; padding: 14px; border: 1px solid var(--border); margin-bottom: 14px; }
+    .card h2 { font-size: 1rem; color: var(--primary); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .params { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .param-item { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; }
+    .param-item input { width: 70px; padding: 5px; border: 1px solid var(--border); border-radius: 6px; background: var(--input-bg); text-align: center; font-weight: 600; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; min-width: 720px; }
+    th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: center; }
+    th { background: var(--primary-light); color: #fff; font-weight: 600; }
+    td input, td select { width: 100%; min-width: 52px; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px; background: var(--input-bg); text-align: center; font-size: 0.8rem; }
+    td input.text-left { text-align: left; min-width: 110px; }
+    .num-out { text-align: right; font-weight: 600; background: #f8fafc; }
+    .btn { padding: 7px 12px; border: none; border-radius: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-danger { background: #ef4444; color: #fff; padding: 4px 8px; font-size: 0.72rem; }
+    .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .hidden { display: none; }
+    .svg-box { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; margin-top: 12px; }
+    .svg-box p { font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
+    @media print {
+      header, .tabs, .toolbar, .btn, .no-print { display: none !important; }
+      body { background: #fff; }
+      .card { border: none; box-shadow: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Kalkulator Struktur Bangunan Otomatis</h1>
+  <p>Besi • Beton • Bekisting • Upah & Hari Kerja • RAB Dana • Auto-Save Lokal</p>
+</header>
+
+<div class="container">
+  <div class="toolbar no-print">
+    <button class="btn btn-outline" onclick="exportCSV()">Export CSV</button>
+    <button class="btn btn-outline" onclick="window.print()">Cetak / PDF</button>
+    <button class="btn btn-outline" onclick="resetData()">Reset Contoh</button>
+  </div>
+
+  <div class="summary-grid" id="summaryGrid"></div>
+
+  <div class="tabs no-print" id="tabsBar">
+    <button class="tab-btn active" data-tab="kolom">1. Kolom</button>
+    <button class="tab-btn" data-tab="balok">2. Balok Gantung</button>
+    <button class="tab-btn" data-tab="plat">3. Plat Lantai 2</button>
+    <button class="tab-btn" data-tab="strouss">4. Strouss</button>
+    <button class="tab-btn" data-tab="footplat">5. Footplat</button>
+    <button class="tab-btn" data-tab="beton">6. Beton & Bekisting</button>
+    <button class="tab-btn" data-tab="upah">7. Upah & Hari</button>
+    <button class="tab-btn" data-tab="rekap">8. Rekap Besi</button>
+    <button class="tab-btn" data-tab="rab">9. RAB / Dana</button>
+  </div>
+
+  <div id="contentArea"></div>
+</div>
+
+<script>
+const DEFAULT_STATE = {
+  params: {
+    kaitBegel: 10, pjgLonjor: 12, rasioTumpuan: 0.25, kaitPlat: 0.20,
+    selimutStrouss: 5, overstekStrouss: 0.5, selimutBeton: 2.5, tebalPlat: 12, wasteBeton: 5,
+    tukang: 3, kenek: 4, upahTukang: 150000, upahKenek: 110000,
+    hargaBesiKerja: 4500, prodBesi: 180,
+    hargaBekistingKerja: 85000, prodBekisting: 12,
+    hargaCorKerja: 150000, prodCor: 8,
+    hargaBetonM3: 950000, hargaBekistingM2: 145000, contingency: 5, modeUpah: 'borongan', modeHargaBesi: 'kg', hargaBesiPerKg: 14500
+  },
+  hargaBesiLonjor: { 6: 38000, 8: 62000, 10: 92000, 12: 132000, 13: 155000, 16: 235000, 19: 330000, 22: 440000 },
+  kolom: [
+    { tipe: 'K1', p: 4, jml: 10, x: 15, y: 25, jarak: 15, db: 8, dp: 12, np: 6, de: 12, ne: 2 },
+    { tipe: 'K2', p: 3.5, jml: 8, x: 15, y: 15, jarak: 15, db: 6, dp: 10, np: 4, de: 10, ne: 2 },
+    { tipe: 'Praktis', p: 3, jml: 12, x: 10, y: 10, jarak: 20, db: 6, dp: 10, np: 4, de: 0, ne: 0 }
+  ],
+  balok: [
+    { tipe: 'B1 20x40', l: 5, jml: 4, x: 15, y: 35, jt: 10, jl: 15, db: 8, dp: 16, np: 4, det: 13, net: 2, del: 13, nel: 2 },
+    { tipe: 'B2 15x30', l: 4, jml: 6, x: 10, y: 25, jt: 10, jl: 20, db: 8, dp: 12, np: 4, det: 12, net: 2, del: 12, nel: 1 }
+  ],
+  plat: [
+    { area: 'R. Tamu', x: 6, y: 4, jml: 1, lapis: 2, jx: 15, jy: 15, d: 10 },
+    { area: 'Kamar Tidur', x: 3.5, y: 3, jml: 2, lapis: 2, jx: 15, jy: 15, d: 8 }
+  ],
+  strouss: [
+    { tipe: 'S1 Ø30', dalam: 4, jml: 12, dSt: 30, sel: 5, jarak: 15, db: 8, dp: 12, np: 6 },
+    { tipe: 'S2 Ø25', dalam: 3, jml: 10, dSt: 25, sel: 4, jarak: 15, db: 6, dp: 10, np: 4 }
+  ],
+  footplat: [
+    { tipe: 'FP1 120x120', x: 120, y: 120, h: 25, jml: 10, lapis: 2, jarak: 15, d: 12 },
+    { tipe: 'FP2 100x100', x: 100, y: 100, h: 20, jml: 8, lapis: 1, jarak: 15, d: 12 }
+  ]
+};
+
+let state = JSON.parse(localStorage.getItem('kalkStrukturStateV1') || 'null') || JSON.parse(JSON.stringify(DEFAULT_STATE));
+let activeTab = 'kolom';
+let selectedKolomIdx = 0;
+let selectedBalokIdx = 0;
+
+function saveState() { localStorage.setItem('kalkStrukturStateV1', JSON.stringify(state)); }
+function wPerM(d) { return 0.006165 * (Number(d) || 0) ** 2; }
+function fmt(n, dec = 2) { return Number(n || 0).toLocaleString('id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+function rp(n) { return 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID'); }
+
+function calculateAll() {
+  const p = state.params;
+  const byD = {};
+  const addD = (d, kg) => { d = Number(d); if (!d || !kg) return; byD[d] = (byD[d] || 0) + kg; };
+
+  let volKolom = 0, bkKolom = 0;
+  state.kolom.forEach(r => {
+    const bp = r.p * r.np * r.jml * wPerM(r.dp);
+    const be = r.p * r.ne * r.jml * wPerM(r.de);
+    const nb = Math.ceil((r.p * 100) / Math.max(1, r.jarak)) + 1;
+    const bb = ((2 * (r.x + r.y) + p.kaitBegel) / 100) * nb * r.jml * wPerM(r.db);
+    addD(r.dp, bp); addD(r.de, be); addD(r.db, bb);
+    const bx = (r.x + 2 * p.selimutBeton) / 100;
+    const by = (r.y + 2 * p.selimutBeton) / 100;
+    volKolom += bx * by * r.p * r.jml;
+    bkKolom += 2 * (bx + by) * r.p * r.jml;
+  });
+
+  let volBalok = 0, bkBalok = 0;
+  state.balok.forEach(r => {
+    const bu = r.l * r.np * r.jml * wPerM(r.dp);
+    const bet = (2 * p.rasioTumpuan * r.l) * r.net * r.jml * wPerM(r.det);
+    const bel = ((1 - 2 * p.rasioTumpuan) * r.l) * r.nel * r.jml * wPerM(r.del);
+    const nbt = Math.ceil((2 * p.rasioTumpuan * r.l * 100) / Math.max(1, r.jt)) + 1;
+    const nbl = Math.ceil(((1 - 2 * p.rasioTumpuan) * r.l * 100) / Math.max(1, r.jl));
+    const bb = ((2 * (r.x + r.y) + p.kaitBegel) / 100) * (nbt + nbl) * r.jml * wPerM(r.db);
+    addD(r.dp, bu); addD(r.det, bet); addD(r.del, bel); addD(r.db, bb);
+    const bx = (r.x + 2 * p.selimutBeton) / 100;
+    const by = (r.y + 2 * p.selimutBeton) / 100;
+    volBalok += bx * by * r.l * r.jml;
+    bkBalok += (bx + 2 * by) * r.l * r.jml;
+  });
+
+  let volPlat = 0, bkPlat = 0;
+  state.plat.forEach(r => {
+    const nx = (Math.ceil((r.y * 100) / Math.max(1, r.jx)) + 1) * r.lapis;
+    const ny = (Math.ceil((r.x * 100) / Math.max(1, r.jy)) + 1) * r.lapis;
+    const pjg = (nx * (r.x + p.kaitPlat) + ny * (r.y + p.kaitPlat)) * r.jml;
+    addD(r.d, pjg * wPerM(r.d));
+    const luas = r.x * r.y * r.jml;
+    volPlat += luas * (p.tebalPlat / 100);
+    bkPlat += luas;
+  });
+
+  let volStrouss = 0;
+  state.strouss.forEach(r => {
+    const bp = (r.dalam + p.overstekStrouss) * r.np * r.jml * wPerM(r.dp);
+    const nb = Math.ceil((r.dalam * 100) / Math.max(1, r.jarak)) + 1;
+    const kel = (Math.PI * Math.max(1, r.dSt - 2 * r.sel) + p.kaitBegel) / 100;
+    const bb = kel * nb * r.jml * wPerM(r.db);
+    addD(r.dp, bp); addD(r.db, bb);
+    volStrouss += Math.PI * ((r.dSt / 200) ** 2) * r.dalam * r.jml;
+  });
+
+  let volFootplat = 0, bkFootplat = 0;
+  state.footplat.forEach(r => {
+    const nx = (Math.ceil((r.y - 2 * 5) / Math.max(1, r.jarak)) + 1) * r.lapis;
+    const ny = (Math.ceil((r.x - 2 * 5) / Math.max(1, r.jarak)) + 1) * r.lapis;
+    const pjg = (nx * ((r.x - 10 + 30) / 100) + ny * ((r.y - 10 + 30) / 100)) * r.jml;
+    addD(r.d, pjg * wPerM(r.d));
+    volFootplat += (r.x / 100) * (r.y / 100) * (r.h / 100) * r.jml;
+    bkFootplat += 2 * (r.x / 100 + r.y / 100) * (r.h / 100) * r.jml;
+  });
+
+  const totalBesiKg = Object.values(byD).reduce((a, b) => a + b, 0);
+  const volBersih = volKolom + volBalok + volPlat + volStrouss + volFootplat;
+  const volBeton = volBersih * (1 + p.wasteBeton / 100);
+  const totalBk = bkKolom + bkBalok + bkPlat + bkFootplat;
+  const bkEfektif = bkKolom / 2 + bkBalok / 2 + bkPlat + bkFootplat / 2;
+
+  const hariBesi = Math.ceil(totalBesiKg / Math.max(1, p.prodBesi));
+  const hariBk = Math.ceil(totalBk / Math.max(1, p.prodBekisting));
+  const hariCor = Math.ceil(volBeton / Math.max(1, p.prodCor));
+  const totalHari = hariBesi + hariBk + hariCor;
+
+  const upahBorongan = totalBesiKg * p.hargaBesiKerja + totalBk * p.hargaBekistingKerja + volBeton * p.hargaCorKerja;
+  const upahHarian = (p.tukang * p.upahTukang + p.kenek * p.upahKenek) * totalHari;
+  const upahTerpilih = p.modeUpah === 'harian' ? upahHarian : upahBorongan;
+
+  let biayaBesiLonjor = 0;
+  const rekapRows = [6, 8, 10, 12, 13, 16, 19, 22].map(d => {
+    const kg = byD[d] || 0;
+    const pjg = kg / wPerM(d);
+    const btg = Math.ceil(pjg / Math.max(1, p.pjgLonjor));
+    const harga = state.hargaBesiLonjor[d] || 0;
+    const sub = btg * harga;
+    biayaBesiLonjor += sub;
+    return { d, kg, pjg, btg, harga, sub };
+  });
+
+  const biayaBesiKg = totalBesiKg * (Number(p.hargaBesiPerKg) || 0);
+  const biayaBesi = p.modeHargaBesi === 'lonjor' ? biayaBesiLonjor : biayaBesiKg;
+
+  const biayaBeton = volBeton * p.hargaBetonM3;
+  const biayaBk = bkEfektif * p.hargaBekistingM2;
+  const subTotalDana = biayaBesi + biayaBeton + biayaBk + upahTerpilih;
+  const grandTotalDana = subTotalDana * (1 + p.contingency / 100);
+
+  return {
+    totalBesiKg, volKolom, volBalok, volPlat, volStrouss, volFootplat, volBersih, volBeton,
+    bkKolom, bkBalok, bkPlat, bkFootplat, totalBk, bkEfektif,
+    hariBesi, hariBk, hariCor, totalHari, upahBorongan, upahHarian, upahTerpilih,
+    rekapRows, biayaBesiLonjor, biayaBesiKg, biayaBesi, biayaBeton, biayaBk, subTotalDana, grandTotalDana
+  };
+}
+
+function drawSengkangSVG(x, y, db, dp, np, de, ne) {
+  const ratio = Math.max(0.55, Math.min(1.75, y / Math.max(1, x)));
+  const W = 180, H = Math.round(W * ratio);
+  const ox = 45, oy = 25;
+  const m = 14;
+  let circles = '';
+  const pts = [];
+  if (np >= 4) {
+    pts.push([ox+m, oy+m], [ox+W-m, oy+m], [ox+m, oy+H-m], [ox+W-m, oy+H-m]);
+    const rem = np - 4;
+    const nt = Math.ceil(rem/2), nb = Math.floor(rem/2);
+    for (let i=1;i<=nt;i++) pts.push([ox+m+(W-2*m)*i/(nt+1), oy+m]);
+    for (let i=1;i<=nb;i++) pts.push([ox+m+(W-2*m)*i/(nb+1), oy+H-m]);
+  }
+  pts.forEach(([cx, cy]) => {
+    circles += `<circle cx="${cx}" cy="${cy}" r="7" fill="#1F3A52" stroke="#fff" stroke-width="1.5"/>`;
+  });
+  if (ne > 0 && de > 0) {
+    const nl = Math.ceil(ne/2), nr = Math.floor(ne/2);
+    for (let i=1;i<=nl;i++) circles += `<circle cx="${ox+m+12}" cy="${oy+m+(H-2*m)*i/(nl+1)}" r="7" fill="#DC2626" stroke="#fff" stroke-width="1.5"/>`;
+    for (let i=1;i<=nr;i++) circles += `<circle cx="${ox+W-m-12}" cy="${oy+m+(H-2*m)*i/(nr+1)}" r="7" fill="#DC2626" stroke="#fff" stroke-width="1.5"/>`;
+  }
+  return `
+    <svg width="${W+90}" height="${H+70}" viewBox="0 0 ${W+90} ${H+70}">
+      <rect x="${ox}" y="${oy}" width="${W}" height="${H}" rx="12" fill="#f8fafc" stroke="#1F3A52" stroke-width="5"/>
+      <line x1="${ox+W-22}" y1="${oy-3}" x2="${ox+W-8}" y2="${oy+18}" stroke="#d97706" stroke-width="4"/>
+      ${circles}
+      <text x="${ox+W/2}" y="${oy+H+28}" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">X = ${x} cm</text>
+      <text x="16" y="${oy+H/2}" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a" transform="rotate(-90 16 ${oy+H/2})">Y = ${y} cm</text>
+    </svg>
+    <p>Sengkang Ø${db} mm • Pokok: ${np}×Ø${dp} (biru) ${ne>0 ? `• Ekstra: ${ne}×Ø${de} (merah)` : ''}</p>
+  `;
+}
+
+function render() {
+  const res = calculateAll();
+  document.getElementById('summaryGrid').innerHTML = `
+    <div class="stat-card"><div class="label">Total Berat Besi</div><div class="value">${fmt(res.totalBesiKg)} kg</div></div>
+    <div class="stat-card"><div class="label">Volume Beton (+Waste)</div><div class="value">${fmt(res.volBeton)} m³</div></div>
+    <div class="stat-card"><div class="label">Luas Bekisting</div><div class="value">${fmt(res.totalBk)} m²</div></div>
+    <div class="stat-card"><div class="label">Lama Kerja</div><div class="value">${res.totalHari} hari</div></div>
+    <div class="stat-card highlight"><div class="label">Total Dana (RAB)</div><div class="value">${rp(res.grandTotalDana)}</div></div>
+  `;
+
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === activeTab));
+  const area = document.getElementById('contentArea');
+
+  if (activeTab === 'kolom') {
+    const sel = state.kolom[selectedKolomIdx] || state.kolom[0];
+    area.innerHTML = `<div class="card">
+      <h2><span>Perhitungan Besi Kolom (+ Tulangan Ekstra)</span>
+        <button class="btn btn-primary" onclick="addRow('kolom')">+ Tambah Baris</button></h2>
+      <div class="params">
+        <div class="param-item">Kait Begel (cm): <input type="number" value="${state.params.kaitBegel}" onchange="updateParam('kaitBegel',this.value)"></div>
+        <div class="param-item">Pjg Lonjor (m): <input type="number" value="${state.params.pjgLonjor}" onchange="updateParam('pjgLonjor',this.value)"></div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Tipe</th><th>Pjg(m)</th><th>Jml</th><th>X(cm)</th><th>Y(cm)</th><th>Jrk(cm)</th><th>ØBgl</th><th>ØPkk</th><th>JmlPkk</th><th>ØEks</th><th>JmlEks</th><th>Berat(kg)</th><th>Aksi</th></tr></thead>
+        <tbody>${state.kolom.map((r,i) => {
+          const nb = Math.ceil((r.p*100)/Math.max(1,r.jarak))+1;
+          const wt = r.p*r.np*r.jml*wPerM(r.dp) + r.p*r.ne*r.jml*wPerM(r.de) + ((2*(r.x+r.y)+state.params.kaitBegel)/100)*nb*r.jml*wPerM(r.db);
+          return `<tr onclick="selectedKolomIdx=${i};render()" style="cursor:pointer;${i===selectedKolomIdx?'background:#e0f2fe':''}">
+            <td><input class="text-left" value="${r.tipe}" onchange="editCell('kolom',${i},'tipe',this.value,true)"></td>
+            <td><input type="number" step="0.1" value="${r.p}" onchange="editCell('kolom',${i},'p',this.value)"></td>
+            <td><input type="number" value="${r.jml}" onchange="editCell('kolom',${i},'jml',this.value)"></td>
+            <td><input type="number" value="${r.x}" onchange="editCell('kolom',${i},'x',this.value)"></td>
+            <td><input type="number" value="${r.y}" onchange="editCell('kolom',${i},'y',this.value)"></td>
+            <td><input type="number" value="${r.jarak}" onchange="editCell('kolom',${i},'jarak',this.value)"></td>
+            <td><input type="number" value="${r.db}" onchange="editCell('kolom',${i},'db',this.value)"></td>
+            <td><input type="number" value="${r.dp}" onchange="editCell('kolom',${i},'dp',this.value)"></td>
+            <td><input type="number" value="${r.np}" onchange="editCell('kolom',${i},'np',this.value)"></td>
+            <td><input type="number" value="${r.de}" onchange="editCell('kolom',${i},'de',this.value)"></td>
+            <td><input type="number" value="${r.ne}" onchange="editCell('kolom',${i},'ne',this.value)"></td>
+            <td class="num-out">${fmt(wt)}</td>
+            <td><button class="btn btn-danger" onclick="event.stopPropagation();delRow('kolom',${i})">Hapus</button></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>
+      ${sel ? `<div class="svg-box">${drawSengkangSVG(sel.x, sel.y, sel.db, sel.dp, sel.np, sel.de, sel.ne)}</div>` : ''}
+    </div>`;
+  }
+  else if (activeTab === 'balok') {
+    const sel = state.balok[selectedBalokIdx] || state.balok[0];
+    area.innerHTML = `<div class="card">
+      <h2><span>Balok Gantung (Tumpuan & Lapangan)</span>
+        <button class="btn btn-primary" onclick="addRow('balok')">+ Tambah Baris</button></h2>
+      <div class="params">
+        <div class="param-item">Rasio Tumpuan/Sisi: <input type="number" step="0.05" value="${state.params.rasioTumpuan}" onchange="updateParam('rasioTumpuan',this.value)"></div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Tipe</th><th>L(m)</th><th>Jml</th><th>X(cm)</th><th>Y(cm)</th><th>JrkT</th><th>JrkL</th><th>ØBgl</th><th>ØUtm</th><th>JmlU</th><th>ØET</th><th>JmlET</th><th>ØEL</th><th>JmlEL</th><th>Berat(kg)</th><th>Aksi</th></tr></thead>
+        <tbody>${state.balok.map((r,i) => {
+          const rt = state.params.rasioTumpuan;
+          const nbt = Math.ceil((2*rt*r.l*100)/Math.max(1,r.jt))+1;
+          const nbl = Math.ceil(((1-2*rt)*r.l*100)/Math.max(1,r.jl));
+          const wt = r.l*r.np*r.jml*wPerM(r.dp) + (2*rt*r.l)*r.net*r.jml*wPerM(r.det) + ((1-2*rt)*r.l)*r.nel*r.jml*wPerM(r.del) + ((2*(r.x+r.y)+state.params.kaitBegel)/100)*(nbt+nbl)*r.jml*wPerM(r.db);
+          return `<tr onclick="selectedBalokIdx=${i};render()" style="cursor:pointer;${i===selectedBalokIdx?'background:#e0f2fe':''}">
+            <td><input class="text-left" value="${r.tipe}" onchange="editCell('balok',${i},'tipe',this.value,true)"></td>
+            <td><input type="number" step="0.1" value="${r.l}" onchange="editCell('balok',${i},'l',this.value)"></td>
+            <td><input type="number" value="${r.jml}" onchange="editCell('balok',${i},'jml',this.value)"></td>
+            <td><input type="number" value="${r.x}" onchange="editCell('balok',${i},'x',this.value)"></td>
+            <td><input type="number" value="${r.y}" onchange="editCell('balok',${i},'y',this.value)"></td>
+            <td><input type="number" value="${r.jt}" onchange="editCell('balok',${i},'jt',this.value)"></td>
+            <td><input type="number" value="${r.jl}" onchange="editCell('balok',${i},'jl',this.value)"></td>
+            <td><input type="number" value="${r.db}" onchange="editCell('balok',${i},'db',this.value)"></td>
+            <td><input type="number" value="${r.dp}" onchange="editCell('balok',${i},'dp',this.value)"></td>
+            <td><input type="number" value="${r.np}" onchange="editCell('balok',${i},'np',this.value)"></td>
+            <td><input type="number" value="${r.det}" onchange="editCell('balok',${i},'det',this.value)"></td>
+            <td><input type="number" value="${r.net}" onchange="editCell('balok',${i},'net',this.value)"></td>
+            <td><input type="number" value="${r.del}" onchange="editCell('balok',${i},'del',this.value)"></td>
+            <td><input type="number" value="${r.nel}" onchange="editCell('balok',${i},'nel',this.value)"></td>
+            <td class="num-out">${fmt(wt)}</td>
+            <td><button class="btn btn-danger" onclick="event.stopPropagation();delRow('balok',${i})">Hapus</button></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>
+      ${sel ? `<div class="svg-box">${drawSengkangSVG(sel.x, sel.y, sel.db, sel.dp, sel.np, sel.det, sel.net+sel.nel)}</div>` : ''}
+    </div>`;
+  }
+  else if (activeTab === 'plat') {
+    area.innerHTML = `<div class="card">
+      <h2><span>Plat Lantai 2</span><button class="btn btn-primary" onclick="addRow('plat')">+ Tambah Baris</button></h2>
+      <div class="params">
+        <div class="param-item">Kait/Angkur (m): <input type="number" step="0.05" value="${state.params.kaitPlat}" onchange="updateParam('kaitPlat',this.value)"></div>
+        <div class="param-item">Tebal Plat (cm): <input type="number" value="${state.params.tebalPlat}" onchange="updateParam('tebalPlat',this.value)"></div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Area</th><th>X(m)</th><th>Y(m)</th><th>Jml</th><th>Lapis(1/2)</th><th>JrkX(cm)</th><th>JrkY(cm)</th><th>ØBesi</th><th>Berat(kg)</th><th>Aksi</th></tr></thead>
+        <tbody>${state.plat.map((r,i) => {
+          const nx=(Math.ceil((r.y*100)/Math.max(1,r.jx))+1)*r.lapis;
+          const ny=(Math.ceil((r.x*100)/Math.max(1,r.jy))+1)*r.lapis;
+          const wt=(nx*(r.x+state.params.kaitPlat)+ny*(r.y+state.params.kaitPlat))*r.jml*wPerM(r.d);
+          return `<tr>
+            <td><input class="text-left" value="${r.area}" onchange="editCell('plat',${i},'area',this.value,true)"></td>
+            <td><input type="number" step="0.1" value="${r.x}" onchange="editCell('plat',${i},'x',this.value)"></td>
+            <td><input type="number" step="0.1" value="${r.y}" onchange="editCell('plat',${i},'y',this.value)"></td>
+            <td><input type="number" value="${r.jml}" onchange="editCell('plat',${i},'jml',this.value)"></td>
+            <td><input type="number" min="1" max="2" value="${r.lapis}" onchange="editCell('plat',${i},'lapis',this.value)"></td>
+            <td><input type="number" value="${r.jx}" onchange="editCell('plat',${i},'jx',this.value)"></td>
+            <td><input type="number" value="${r.jy}" onchange="editCell('plat',${i},'jy',this.value)"></td>
+            <td><input type="number" value="${r.d}" onchange="editCell('plat',${i},'d',this.value)"></td>
+            <td class="num-out">${fmt(wt)}</td>
+            <td><button class="btn btn-danger" onclick="delRow('plat',${i})">Hapus</button></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>
+    </div>`;
+  }
+  else if (activeTab === 'strouss') {
+    area.innerHTML = `<div class="card">
+      <h2><span>Strouss (Bor Pile)</span><button class="btn btn-primary" onclick="addRow('strouss')">+ Tambah Baris</button></h2>
+      <div class="params">
+        <div class="param-item">Overstek Atas (m): <input type="number" step="0.1" value="${state.params.overstekStrouss}" onchange="updateParam('overstekStrouss',this.value)"></div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Tipe</th><th>Dalam(m)</th><th>Jml</th><th>ØStr(cm)</th><th>Sel(cm)</th><th>Jrk(cm)</th><th>ØBgl</th><th>ØPkk</th><th>JmlPkk</th><th>Berat(kg)</th><th>Aksi</th></tr></thead>
+        <tbody>${state.strouss.map((r,i) => {
+          const bp=(r.dalam+state.params.overstekStrouss)*r.np*r.jml*wPerM(r.dp);
+          const nb=Math.ceil((r.dalam*100)/Math.max(1,r.jarak))+1;
+          const bb=((Math.PI*Math.max(1,r.dSt-2*r.sel)+state.params.kaitBegel)/100)*nb*r.jml*wPerM(r.db);
+          return `<tr>
+            <td><input class="text-left" value="${r.tipe}" onchange="editCell('strouss',${i},'tipe',this.value,true)"></td>
+            <td><input type="number" step="0.1" value="${r.dalam}" onchange="editCell('strouss',${i},'dalam',this.value)"></td>
+            <td><input type="number" value="${r.jml}" onchange="editCell('strouss',${i},'jml',this.value)"></td>
+            <td><input type="number" value="${r.dSt}" onchange="editCell('strouss',${i},'dSt',this.value)"></td>
+            <td><input type="number" value="${r.sel}" onchange="editCell('strouss',${i},'sel',this.value)"></td>
+            <td><input type="number" value="${r.jarak}" onchange="editCell('strouss',${i},'jarak',this.value)"></td>
+            <td><input type="number" value="${r.db}" onchange="editCell('strouss',${i},'db',this.value)"></td>
+            <td><input type="number" value="${r.dp}" onchange="editCell('strouss',${i},'dp',this.value)"></td>
+            <td><input type="number" value="${r.np}" onchange="editCell('strouss',${i},'np',this.value)"></td>
+            <td class="num-out">${fmt(bp+bb)}</td>
+            <td><button class="btn btn-danger" onclick="delRow('strouss',${i})">Hapus</button></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>
+    </div>`;
+  }
+  else if (activeTab === 'footplat') {
+    area.innerHTML = `<div class="card">
+      <h2><span>Footplat (Cakar Ayam)</span><button class="btn btn-primary" onclick="addRow('footplat')">+ Tambah Baris</button></h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Tipe</th><th>X(cm)</th><th>Y(cm)</th><th>H(cm)</th><th>Jml</th><th>Lapis(1/2)</th><th>Jrk(cm)</th><th>ØBesi</th><th>Berat(kg)</th><th>Aksi</th></tr></thead>
+        <tbody>${state.footplat.map((r,i) => {
+          const nx=(Math.ceil((r.y-10)/Math.max(1,r.jarak))+1)*r.lapis;
+          const ny=(Math.ceil((r.x-10)/Math.max(1,r.jarak))+1)*r.lapis;
+          const wt=(nx*((r.x+20)/100)+ny*((r.y+20)/100))*r.jml*wPerM(r.d);
+          return `<tr>
+            <td><input class="text-left" value="${r.tipe}" onchange="editCell('footplat',${i},'tipe',this.value,true)"></td>
+            <td><input type="number" value="${r.x}" onchange="editCell('footplat',${i},'x',this.value)"></td>
+            <td><input type="number" value="${r.y}" onchange="editCell('footplat',${i},'y',this.value)"></td>
+            <td><input type="number" value="${r.h}" onchange="editCell('footplat',${i},'h',this.value)"></td>
+            <td><input type="number" value="${r.jml}" onchange="editCell('footplat',${i},'jml',this.value)"></td>
+            <td><input type="number" min="1" max="2" value="${r.lapis}" onchange="editCell('footplat',${i},'lapis',this.value)"></td>
+            <td><input type="number" value="${r.jarak}" onchange="editCell('footplat',${i},'jarak',this.value)"></td>
+            <td><input type="number" value="${r.d}" onchange="editCell('footplat',${i},'d',this.value)"></td>
+            <td class="num-out">${fmt(wt)}</td>
+            <td><button class="btn btn-danger" onclick="delRow('footplat',${i})">Hapus</button></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>
+    </div>`;
+  }
+  else if (activeTab === 'beton') {
+    area.innerHTML = `<div class="card">
+      <h2>Volume Beton (m³) & Bekisting (m²)</h2>
+      <div class="params">
+        <div class="param-item">Selimut Kolom/Balok (cm): <input type="number" step="0.5" value="${state.params.selimutBeton}" onchange="updateParam('selimutBeton',this.value)"></div>
+        <div class="param-item">Waste Beton (%): <input type="number" value="${state.params.wasteBeton}" onchange="updateParam('wasteBeton',this.value)"></div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Elemen Struktur</th><th>Vol. Beton Bersih (m³)</th><th>Vol. Beton + Waste (m³)</th><th>Luas Bekisting (m²)</th></tr></thead>
+        <tbody>
+          <tr><td style="text-align:left">Kolom</td><td class="num-out">${fmt(res.volKolom)}</td><td class="num-out">${fmt(res.volKolom*(1+state.params.wasteBeton/100))}</td><td class="num-out">${fmt(res.bkKolom)}</td></tr>
+          <tr><td style="text-align:left">Balok Gantung</td><td class="num-out">${fmt(res.volBalok)}</td><td class="num-out">${fmt(res.volBalok*(1+state.params.wasteBeton/100))}</td><td class="num-out">${fmt(res.bkBalok)}</td></tr>
+          <tr><td style="text-align:left">Plat Lantai 2</td><td class="num-out">${fmt(res.volPlat)}</td><td class="num-out">${fmt(res.volPlat*(1+state.params.wasteBeton/100))}</td><td class="num-out">${fmt(res.bkPlat)}</td></tr>
+          <tr><td style="text-align:left">Strouss</td><td class="num-out">${fmt(res.volStrouss)}</td><td class="num-out">${fmt(res.volStrouss*(1+state.params.wasteBeton/100))}</td><td class="num-out">0,00</td></tr>
+          <tr><td style="text-align:left">Footplat</td><td class="num-out">${fmt(res.volFootplat)}</td><td class="num-out">${fmt(res.volFootplat*(1+state.params.wasteBeton/100))}</td><td class="num-out">${fmt(res.bkFootplat)}</td></tr>
+          <tr style="font-weight:700;background:#e2e8f0"><td style="text-align:left">TOTAL</td><td class="num-out">${fmt(res.volBersih)}</td><td class="num-out">${fmt(res.volBeton)}</td><td class="num-out">${fmt(res.totalBk)}</td></tr>
+        </tbody>
+      </table></div>
+    </div>`;
+  }
+  else if (activeTab === 'upah') {
+    area.innerHTML = `<div class="card">
+      <h2>Upah Kerja & Estimasi Lama Hari Kerja</h2>
+      <div class="params">
+        <div class="param-item">Tukang: <input type="number" value="${state.params.tukang}" onchange="updateParam('tukang',this.value)"></div>
+        <div class="param-item">Upah Tukang/hr: <input type="number" style="width:95px" value="${state.params.upahTukang}" onchange="updateParam('upahTukang',this.value)"></div>
+        <div class="param-item">Kenek: <input type="number" value="${state.params.kenek}" onchange="updateParam('kenek',this.value)"></div>
+        <div class="param-item">Upah Kenek/hr: <input type="number" style="width:95px" value="${state.params.upahKenek}" onchange="updateParam('upahKenek',this.value)"></div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Pekerjaan</th><th>Volume</th><th>Harga Borongan/Satuan</th><th>Total Borongan</th><th>Prod./Hari</th><th>Lama (Hari)</th></tr></thead>
+        <tbody>
+          <tr><td style="text-align:left">Pembesian (kg)</td><td class="num-out">${fmt(res.totalBesiKg)}</td><td><input type="number" value="${state.params.hargaBesiKerja}" onchange="updateParam('hargaBesiKerja',this.value)"></td><td class="num-out">${rp(res.totalBesiKg*state.params.hargaBesiKerja)}</td><td><input type="number" value="${state.params.prodBesi}" onchange="updateParam('prodBesi',this.value)"></td><td class="num-out">${res.hariBesi}</td></tr>
+          <tr><td style="text-align:left">Bekisting (m²)</td><td class="num-out">${fmt(res.totalBk)}</td><td><input type="number" value="${state.params.hargaBekistingKerja}" onchange="updateParam('hargaBekistingKerja',this.value)"></td><td class="num-out">${rp(res.totalBk*state.params.hargaBekistingKerja)}</td><td><input type="number" value="${state.params.prodBekisting}" onchange="updateParam('prodBekisting',this.value)"></td><td class="num-out">${res.hariBk}</td></tr>
+          <tr><td style="text-align:left">Cor Beton (m³)</td><td class="num-out">${fmt(res.volBeton)}</td><td><input type="number" value="${state.params.hargaCorKerja}" onchange="updateParam('hargaCorKerja',this.value)"></td><td class="num-out">${rp(res.volBeton*state.params.hargaCorKerja)}</td><td><input type="number" value="${state.params.prodCor}" onchange="updateParam('prodCor',this.value)"></td><td class="num-out">${res.hariCor}</td></tr>
+          <tr style="font-weight:700;background:#e2e8f0"><td colspan="3" style="text-align:right">TOTAL BORONGAN / HARI</td><td class="num-out">${rp(res.upahBorongan)}</td><td></td><td class="num-out">${res.totalHari} hari</td></tr>
+          <tr style="font-weight:700;background:#fef3c7"><td colspan="3" style="text-align:right">PEMBANDING: TOTAL UPAH HARIAN</td><td class="num-out">${rp(res.upahHarian)}</td><td colspan="2">${state.params.tukang} tukang + ${state.params.kenek} kenek</td></tr>
+        </tbody>
+      </table></div>
+    </div>`;
+  }
+  else if (activeTab === 'rekap') {
+    const hkg = Number(state.params.hargaBesiPerKg) || 0;
+    area.innerHTML = `<div class="card">
+      <h2>Rekapitulasi Kebutuhan Besi per Diameter</h2>
+      <div class="params">
+        <div class="param-item">Harga Besi / kg (Rp): <input type="number" style="width:105px" value="${hkg}" onchange="updateParam('hargaBesiPerKg',this.value)"></div>
+        <div class="param-item">Total Harga Besi (Berat × Harga/kg): <b style="color:var(--primary)">${rp(res.biayaBesiKg)}</b></div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Diameter</th><th>Total Berat (kg)</th><th>Total Panjang (m)</th><th>Kebutuhan Lonjor (@ ${state.params.pjgLonjor}m)</th><th>Total Harga (Rp)</th></tr></thead>
+        <tbody>${res.rekapRows.map(r => `<tr><td><b>Ø${r.d}</b></td><td class="num-out">${fmt(r.kg)}</td><td class="num-out">${fmt(r.pjg)}</td><td class="num-out"><b>${r.btg} btg</b></td><td class="num-out">${rp(r.kg * hkg)}</td></tr>`).join('')}
+        <tr style="font-weight:700;background:#e2e8f0"><td>TOTAL</td><td class="num-out">${fmt(res.totalBesiKg)}</td><td class="num-out">${fmt(res.rekapRows.reduce((a,b)=>a+b.pjg,0))}</td><td class="num-out">${res.rekapRows.reduce((a,b)=>a+b.btg,0)} btg</td><td class="num-out">${rp(res.biayaBesiKg)}</td></tr>
+        </tbody>
+      </table></div>
+    </div>`;
+  }
+  else if (activeTab === 'rab') {
+    const hkg = Number(state.params.hargaBesiPerKg) || 0;
+    const isKg = state.params.modeHargaBesi !== 'lonjor';
+    area.innerHTML = `<div class="card">
+      <h2>Rencana Anggaran Biaya (RAB / Total Dana)</h2>
+      <div class="params">
+        <div class="param-item">Hitung Besi:
+          <select onchange="updateParam('modeHargaBesi',this.value,true)" style="padding:4px;border-radius:4px;">
+            <option value="kg" ${isKg?'selected':''}>Berat × Harga / kg</option>
+            <option value="lonjor" ${!isKg?'selected':''}>Per Lonjor (12m)</option>
+          </select>
+        </div>
+        <div class="param-item">Harga Besi/kg: <input type="number" style="width:100px" value="${hkg}" onchange="updateParam('hargaBesiPerKg',this.value)"></div>
+        <div class="param-item">Harga Beton/m³: <input type="number" style="width:100px" value="${state.params.hargaBetonM3}" onchange="updateParam('hargaBetonM3',this.value)"></div>
+        <div class="param-item">Harga Bekisting/m²: <input type="number" style="width:100px" value="${state.params.hargaBekistingM2}" onchange="updateParam('hargaBekistingM2',this.value)"></div>
+        <div class="param-item">Tak Terduga (%): <input type="number" value="${state.params.contingency}" onchange="updateParam('contingency',this.value)"></div>
+        <div class="param-item">Pakai Upah:
+          <select onchange="updateParam('modeUpah',this.value,true)" style="padding:4px;border-radius:4px;">
+            <option value="borongan" ${state.params.modeUpah==='borongan'?'selected':''}>Borongan</option>
+            <option value="harian" ${state.params.modeUpah==='harian'?'selected':''}>Harian</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Diameter Besi</th><th>Total Berat (kg)</th><th>Kebutuhan (btg)</th><th>${isKg ? 'Harga / kg (Rp)' : 'Harga / Lonjor (Rp)'}</th><th>Subtotal (Rp)</th></tr></thead>
+        <tbody>${res.rekapRows.map(r => `<tr>
+          <td><b>Ø${r.d}</b></td>
+          <td class="num-out">${fmt(r.kg)}</td>
+          <td class="num-out">${r.btg}</td>
+          <td>${isKg ? rp(hkg) : `<input type="number" value="${r.harga}" onchange="state.hargaBesiLonjor[${r.d}]=Number(this.value)||0;saveState();render()">`}</td>
+          <td class="num-out">${rp(isKg ? r.kg * hkg : r.sub)}</td>
+        </tr>`).join('')}
+        <tr style="font-weight:700;background:#f8fafc"><td colspan="4" style="text-align:right">Subtotal Material Besi (${isKg ? `${fmt(res.totalBesiKg)} kg × ${rp(hkg)}` : 'per lonjor'})</td><td class="num-out">${rp(res.biayaBesi)}</td></tr>
+        <tr><td colspan="4" style="text-align:right">Material Beton (${fmt(res.volBeton)} m³)</td><td class="num-out">${rp(res.biayaBeton)}</td></tr>
+        <tr><td colspan="4" style="text-align:right">Material Bekisting Efektif (${fmt(res.bkEfektif)} m²)</td><td class="num-out">${rp(res.biayaBk)}</td></tr>
+        <tr><td colspan="4" style="text-align:right">Total Upah Kerja (${state.params.modeUpah})</td><td class="num-out">${rp(res.upahTerpilih)}</td></tr>
+        <tr style="font-weight:700;background:#e2e8f0"><td colspan="4" style="text-align:right">Subtotal + Tak Terduga (${state.params.contingency}%)</td><td class="num-out">${rp(res.grandTotalDana)}</td></tr>
+        </tbody>
+      </table></div>
+    </div>`;
+  }
+}
+
+function updateParam(k, v, isStr=false) { state.params[k] = isStr ? v : (Number(v)||0); saveState(); render(); }
+function editCell(arr, i, k, v, isStr=false) { state[arr][i][k] = isStr ? v : (Number(v)||0); saveState(); render(); }
+function delRow(arr, i) { state[arr].splice(i, 1); saveState(); render(); }
+function addRow(arr) {
+  const templates = {
+    kolom: { tipe: 'K Baru', p: 3.5, jml: 4, x: 15, y: 15, jarak: 15, db: 8, dp: 12, np: 4, de: 0, ne: 0 },
+    balok: { tipe: 'B Baru', l: 4, jml: 2, x: 15, y: 30, jt: 10, jl: 15, db: 8, dp: 12, np: 4, det: 12, net: 2, del: 12, nel: 1 },
+    plat: { area: 'Area Baru', x: 4, y: 3, jml: 1, lapis: 2, jx: 15, jy: 15, d: 8 },
+    strouss: { tipe: 'S Baru', dalam: 3, jml: 4, dSt: 30, sel: 5, jarak: 15, db: 8, dp: 12, np: 4 },
+    footplat: { tipe: 'FP Baru', x: 100, y: 100, h: 20, jml: 4, lapis: 1, jarak: 15, d: 12 }
+  };
+  state[arr].push(templates[arr]); saveState(); render();
+}
+function resetData() { if (confirm('Reset semua data ke contoh awal?')) { state = JSON.parse(JSON.stringify(DEFAULT_STATE)); saveState(); render(); } }
+function exportCSV() {
+  const res = calculateAll();
+  let csv = 'Diameter,Berat(kg),Panjang(m),Lonjor,Harga/Lonjor,Subtotal\n';
+  res.rekapRows.forEach(r => csv += `Ø${r.d},${r.kg.toFixed(2)},${r.pjg.toFixed(2)},${r.btg},${r.harga},${r.sub}\n`);
+  csv += `\nTotal Beton (+Waste) m3,${res.volBeton.toFixed(2)}\nTotal Bekisting m2,${res.totalBk.toFixed(2)}\nTotal Dana RAB,${Math.round(res.grandTotalDana)}\n`;
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'rekap-struktur-rab.csv'; a.click();
+}
+
+document.getElementById('tabsBar').addEventListener('click', e => {
+  if (e.target.classList.contains('tab-btn')) { activeTab = e.target.dataset.tab; render(); }
+});
+render();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
